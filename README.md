@@ -1,88 +1,54 @@
 # Vinyl
 
-A vinyl-inspired music controller PWA built with Expo and React Native Web. Connects to Spotify and turns your current playback into a tactile record player experience.
+**An iPad turntable for your Spotify library.** Hold and rotate the record to scrub a track, pull down the lid to loop it, or flip through sleeves to find the next thing to play.
 
-## What it does
+[Open the web app](https://vinyl-app-spotify.vercel.app/) · [How it works](#how-it-works) · [Run locally](#run-locally)
 
-- Spinning disc that reflects your currently playing track
-- Album artwork on the disc label, colors extracted to theme the background
-- Tonearm animates in and out on play/pause
-- Disc lid syncs with Spotify's repeat state — pull it down to loop, push it up to stop
-- Scrub through a track by holding the disc and rotating it
-- Swipe right to skip, swipe left to restart, swipe left twice quickly for previous
-- Tap the disc or tonearm to play/pause
-- Long press the album sleeve to open the vinyl insert
-- Insert shows real lyrics fetched from LRCLIB (no auth required) and per-track stats
-- Stats tracked per track: play count, needle time, loop count, first and last played
-- Stats and lyrics cached locally with AsyncStorage
+![Vinyl on iPad: a black record with track information around its rim, the album sleeve, a tonearm, and a volume fader](docs/screenshots/turntable.jpeg)
 
-## Tech
+I built Vinyl to bring the physical gestures of a record player to Spotify. It runs as a Home Screen web app on iPad and controls playback on an active Spotify device instead of streaming audio itself.
 
-- Expo 56 / React Native Web
-- React Native Reanimated 4 for animations
-- React Native Gesture Handler for disc scrub, swipe, and lid gestures
-- Spotify Web API with Authorization Code + PKCE (no client secret needed)
-- LRCLIB for lyrics
-- AsyncStorage for local persistence
-- Deployed as a static PWA on Vercel
+## A look around
 
-## Project Structure
+| Cover flow | Liner notes | Artwork-driven color |
+| --- | --- | --- |
+| ![Cover-flow browser with a selected album and a thumbnail strip](docs/screenshots/cover-flow.jpeg) | ![Open album insert with a lyric sheet and listening stats side by side](docs/screenshots/liner-notes.jpeg) | ![Turntable styled with purple tones from the current album art](docs/screenshots/artwork-theme.jpeg) |
+| Browse saved tracks and playlists like a record crate. Tap a sleeve to play. | Hold the sleeve to open lyrics and local per-track listening stats. | The sleeve, center label, and ambient background change with the track. |
 
-```
-vinylapp/
-├── assets/
-│   ├── images/          # App icons, splash screen, favicon
-│   └── sfx/             # Vinyl sound effects (.wav)
-│       ├── vinyl-lid-click.wav
-│       └── manual-record-change.wav
-│
-├── src/
-│   ├── app/
-│   │   ├── index.tsx        # Main vinyl player — entire UI and player logic
-│   │   ├── _layout.tsx      # Root layout (single screen, no tab bar)
-│   │   └── +html.tsx        # PWA HTML shell with Apple mobile web meta tags
-│   │
-│   └── hooks/
-│       ├── useTrackStats.ts  # Per-track stats engine (play count, needle time, loops)
-│       ├── useLyrics.ts      # Lyrics fetcher via LRCLIB with AsyncStorage cache
-│       └── useVinylSfx.ts    # Sound effects and haptics
-│
-├── spotify.ts           # Spotify CLIENT_ID, scopes, discovery, redirect URI logic
-├── app.json             # Expo config
-├── vercel.json          # Vercel build + rewrite config
-└── package.json
-```
-## Setup
+## How it works
 
-### Spotify
+- **Gesture-driven playback.** React Native Gesture Handler and Reanimated keep disc rotation responsive while Spotify seek requests are throttled. Playback polling briefly defers to the gesture after release so a stale response doesn't snap the record back.
+- **A turntable that stays in sync.** The record and tonearm reflect Spotify play/pause state. The lid controls track repeat, and the deck has a shuffle switch and a volume fader.
+- **A browsable library.** The crate loads saved tracks and playlists from Spotify and fetches additional pages as needed. Cover flow makes the album art the main navigation surface.
+- **Client-side integration.** Spotify sign-in uses Authorization Code with PKCE, without bundling a client secret. Lyrics come from LRCLIB, and the app caches lyrics and stores listening stats locally with AsyncStorage. Expo exports the web app as a static build for Vercel.
 
-In the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard), add redirect URIs for every environment you use:
+**Built with:** TypeScript, Expo, React Native Web, Reanimated, React Native Gesture Handler, Spotify Web API, and Vercel.
 
-- `http://127.0.0.1:8081` for local dev
-- `https://your-project.vercel.app` for production
+**Code tour:** [Turntable, gestures, and library](src/app/index.tsx) · [Spotify configuration](src/spotify.ts) · [Listening stats](src/hooks/useTrackStats.ts) · [Lyrics cache](src/hooks/useLyrics.ts)
 
-### Environment variables
+## Try it on iPad
 
-The Spotify client ID is kept as a fallback in `src/spotify.ts`. To override it:
+Open the [deployed app](https://vinyl-app-spotify.vercel.app/) in Safari and choose **Share → Add to Home Screen** for the standalone view. Start playback on a Spotify device before connecting Vinyl.
 
-```bash
-EXPO_PUBLIC_SPOTIFY_CLIENT_ID=your_spotify_client_id
-EXPO_PUBLIC_SPOTIFY_REDIRECT_URI=https://your-project.vercel.app
-```
+Spotify playback controls require Premium. The hosted app's sign-in may be limited to approved accounts under [Spotify's access rules](https://developer.spotify.com/personal/documentation/web-api/concepts/rate-limits-personal). The screenshots above show the experience without a login.
 
-## Running locally
+## Run locally
 
-```bash
-npm install
-npm run web
-```
+1. Create an app in the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) and register `http://127.0.0.1:8081` as its [redirect URI](https://developer.spotify.com/personal/documentation/web-api/concepts/redirect_uri), without a trailing slash. Use an account authorized for that app.
+2. Set your app's client ID and the matching redirect in `.env`:
 
-Open at `http://127.0.0.1:8081` — not `localhost`. Spotify no longer accepts localhost redirect URIs.
+   ```dotenv
+   EXPO_PUBLIC_SPOTIFY_CLIENT_ID=your_spotify_client_id
+   EXPO_PUBLIC_SPOTIFY_REDIRECT_URI=http://127.0.0.1:8081
+   ```
 
-## Deploying
+3. Install dependencies and start Expo:
 
-Vercel config is already in `vercel.json`. Connect the repo, set your environment variables in the Vercel dashboard, and it deploys automatically on push.
+   ```sh
+   npm ci
+   npm run web
+   ```
 
-## Notes
+4. Open `http://127.0.0.1:8081` (not `localhost`), then connect Spotify.
 
-Spotify playback control requires an active Spotify session on a device. Open Spotify somewhere first, then use the app to control it.
+For your own Vercel deployment, register its HTTPS origin in Spotify and set the matching environment variables in Vercel. `npm run build` exports the site to `dist/`.
